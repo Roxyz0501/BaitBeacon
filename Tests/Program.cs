@@ -33,6 +33,7 @@ try
     Check(lists.Error == "read" && lists.Lists.Count == 2, "partial rewrite keeps last valid list");
 
     var catalog = new BaitCatalog();
+    SelectionChecks.Run(root, catalog, Check);
     var coverage = new GlyphCoverage();
     Check(coverage.Include(["Fishing"]) && coverage.Include(["麒麟", "龍"])
         && "麒麟龍".All(coverage.Text.Contains), "new list glyphs included after startup");

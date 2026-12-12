@@ -16,9 +16,9 @@ Roxyz0501 による独立した Dalamud プラグインです。GatherBuddy Rebo
 
 ## 開発状況
 
-公開プレビュー版は `1.0.0.4` です。リストの右に設定・言語設定・支援タブを配置しています。Release ビルドと保存リストの解析テストは完了しています。ゲーム内での枠位置とフォント表示は未確認です。
+公開プレビュー版は `1.0.0.5` です。リストの右に設定・情報・言語設定・支援タブを配置しています。Release ビルドと保存リストの解析テストは完了しています。ゲーム内での枠位置とフォント表示は未確認です。
 
-2026-10-22 の監査修正を 1.0.0.4 に含めました。[実装内容と検証結果](AUDIT_FIX_2026-10-22.md)を参照してください。
+保存リストの変更を3秒ごとに確認し、選択中の項目が同じなら餌の判定結果を再利用します。開いている所持品の枠は毎フレーム更新します。[負荷の測定結果](VALIDATION.md)と[設定保存の検証結果](AUDIT_FIX_2026-10-22.md)を参照してください。
 
 ## 設定保存と復旧
 
@@ -28,6 +28,6 @@ Roxyz0501 による独立した Dalamud プラグインです。GatherBuddy Rebo
 
 ## 参照元・ライセンス
 
-保存リスト形式と魚・餌データは The Combat Reborn Team の [GatherBuddy Reborn](https://github.com/FFXIV-CombatReborn/GatherBuddyReborn)（Apache-2.0）を参照しました。元の [GatherBuddy](https://github.com/Ottermandias/GatherBuddy) は Ottermandias ほかによる Apache-2.0 のプラグインです。所持品画面のアドオン名・枠順は Tischel の [Inventory Search Bar](https://github.com/Tischel/InventorySearchBar)（AGPL-3.0）とも照合しました。これらのプラグインの実装コードは含みません。生成した餌データには同梱の Apache-2.0 ライセンスと NOTICE を適用します。
+魚・餌データは The Combat Reborn Team の [GatherBuddy Reborn](https://github.com/FFXIV-CombatReborn/GatherBuddyReborn) に由来します。生成した餌データには同梱の Apache-2.0 ライセンスと NOTICE を適用します。
 
 任意の支援先: [Roxyz0501 の Ko-fi](https://ko-fi.com/roxyz0501)

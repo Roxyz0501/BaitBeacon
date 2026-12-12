@@ -11,6 +11,7 @@
     <Compile Include="../BaitBeacon/ConfigurationStore.cs" Link="ConfigurationStore.cs" />
     <Compile Include="../BaitBeacon/FailureCircuit.cs" Link="FailureCircuit.cs" />
     <Compile Include="../BaitBeacon/SavedLists.cs" Link="SavedLists.cs" />
+    <Compile Include="../BaitBeacon/BaitSelection.cs" Link="BaitSelection.cs" />
     <Compile Include="../BaitBeacon/BaitCatalog.cs" Link="BaitCatalog.cs" />
     <Compile Include="../BaitBeacon/Loc.cs" Link="Loc.cs" />
     <Compile Include="../BaitBeacon/Configuration.cs" Link="Configuration.cs" />

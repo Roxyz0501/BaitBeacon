@@ -2,6 +2,8 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game;
 using Dalamud.Game.Command;
+using Dalamud.Game.Addon.Lifecycle;
+using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Game.Inventory;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -27,12 +29,19 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CancellationTokenRegistration unloadRegistration;
     private readonly Configuration config;
     private readonly SavedLists lists;
-    private readonly BaitCatalog catalog;
+    private readonly BaitSelection selection;
+    private readonly BaitRows rows;
+    private readonly Dictionary<uint, int> counts = new();
+    private readonly System.Action drawOverlay;
+    private readonly IAddonLifecycle addonLifecycle;
+    private static readonly string[] InventoryWindows =
+        ["Inventory", "InventoryLarge", "InventoryExpansion", "InventoryRetainer", "InventoryBuddy"];
+    private static readonly GameInventoryType[] PlayerBags =
+        [GameInventoryType.Inventory1, GameInventoryType.Inventory2, GameInventoryType.Inventory3, GameInventoryType.Inventory4];
     private readonly InventoryOverlay overlay;
     private readonly LocalizedFonts fonts;
     private readonly HashSet<uint> rodFishIds;
     private readonly HashSet<uint> baitIds;
-    private BaitResult current = new(new HashSet<uint>(), new HashSet<uint>());
     private long lastReload = Environment.TickCount64;
     private volatile bool stopping;
     private bool disposed;
@@ -50,7 +59,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework,
         IGameGui gui, IGameInventory gameInventory, IDataManager data, IClientState client, IPluginLog log,
-        IGameLifecycle lifecycle)
+        IGameLifecycle lifecycle, IAddonLifecycle addonLifecycle)
     {
         this.pi = pi;
         this.commands = commands;
@@ -73,7 +82,7 @@ public sealed class Plugin : IDalamudPlugin
         Loc.CheckCompleteness();
         if (config.InitializeLanguage(game, pi.UiLanguage)) Save();
         lists = new SavedLists(pi.GetPluginConfigDirectory(), ex => ReportStopped(ex, "Saved list reading"));
-        catalog = new BaitCatalog();
+        this.addonLifecycle = addonLifecycle;
         overlay = new InventoryOverlay(gui);
         rodFishIds = data.GetExcelSheet<FishParameter>()
             .Select(x => x.Item.RowId).Where(x => x != 0).ToHashSet();
@@ -82,6 +91,9 @@ public sealed class Plugin : IDalamudPlugin
         baitIds.UnionWith(data.GetExcelSheet<WKSItemInfo>()
             .Where(x => x.WKSItemSubCategory.RowId == 5)
             .Select(x => x.Item.RowId).Where(x => x != 0));
+        selection = new BaitSelection(new BaitCatalog(), rodFishIds.Contains, baitIds.Contains);
+        rows = new BaitRows(ItemName);
+        drawOverlay = () => overlay.Draw(selection.Result.BaitIds, config);
         fonts = new LocalizedFonts(pi.UiBuilder.FontAtlas,
             FontItemNames().Concat(lists.Lists.SelectMany(x => new[] { x.Name, x.Folder })));
         Recalculate();
@@ -91,6 +103,8 @@ public sealed class Plugin : IDalamudPlugin
             HelpMessage = T("CommandHelp"),
         };
         commands.AddHandler(Command, commandInfo);
+        addonLifecycle.RegisterListener(AddonEvent.PostSetup, InventoryWindows, OnInventoryShown);
+        addonLifecycle.RegisterListener(AddonEvent.PostShow, InventoryWindows, OnInventoryShown);
         framework.Update += Update;
         pi.UiBuilder.Draw += Draw;
         pi.UiBuilder.OpenMainUi += Open;
@@ -118,22 +132,24 @@ public sealed class Plugin : IDalamudPlugin
         var now = Environment.TickCount64;
         if (now - lastReload < 3000) return;
         lastReload = now;
-        if (lists.Reload()) Recalculate();
+        ReloadLists();
     }
 
-    private void Recalculate()
+    private void OnInventoryShown(AddonEvent type, AddonArgs args) => overlay.ProbeNow();
+
+    private void ReloadLists(bool retry = false)
     {
+        if (!lists.Reload(retry)) return;
         refreshListGlyphs = true;
-        var selected = lists.Lists.FirstOrDefault(x => x.Key == config.SelectedList);
-        current = selected is null
-            ? new BaitResult(new HashSet<uint>(), new HashSet<uint>())
-            : catalog.Resolve(selected.ItemIds.Where(rodFishIds.Contains), baitIds.Contains);
+        Recalculate();
     }
+
+    private void Recalculate() => selection.Select(lists.Lists, config.SelectedList);
 
     private void Draw()
     {
         if (stopping) return;
-        overlayFailures.Run(() => overlay.Draw(current.BaitIds, config));
+        overlayFailures.Run(drawOverlay);
         if (!open) return;
         if (refreshListGlyphs)
         {
@@ -171,7 +187,7 @@ public sealed class Plugin : IDalamudPlugin
         else
         {
             ImGui.TextUnformatted(T("Select"));
-            var selected = lists.Lists.FirstOrDefault(x => x.Key == config.SelectedList);
+            var selected = selection.Selected;
             ImGui.SetNextItemWidth(-1);
             if (ImGui.BeginCombo("###SavedList", selected is null ? T("NoSelection") : Display(selected)))
             {
@@ -185,7 +201,7 @@ public sealed class Plugin : IDalamudPlugin
                 ImGui.EndCombo();
             }
         }
-        if (ImGui.Button(T("Reload"))) { if (lists.Reload(retry: true)) Recalculate(); }
+        if (ImGui.Button(T("Reload"))) ReloadLists(retry: true);
         var highlight = config.HighlightEnabled;
         if (ImGui.Checkbox(T("HighlightEnabled") + "###HighlightEnabledLists", ref highlight))
         {
@@ -194,19 +210,20 @@ public sealed class Plugin : IDalamudPlugin
         }
         ImGui.Separator();
         ImGui.TextUnformatted(T("Bait"));
-        if (current.BaitIds.Count == 0) ImGui.TextUnformatted(T("None"));
-        var counts = CountPlayerItems();
-        foreach (var id in current.BaitIds.OrderBy(ItemName))
+        rows.Prepare(selection.Result, config.Language);
+        if (rows.Bait.Length == 0) ImGui.TextUnformatted(T("None"));
+        else
         {
-            var count = counts.GetValueOrDefault(id);
-            ImGui.BulletText($"{ItemName(id)}  |  {string.Format(T("Count"), count)}");
+            CountPlayerItems();
+            foreach (var row in rows.Bait)
+                ImGui.BulletText(row.Line(counts.GetValueOrDefault(row.Id)));
         }
-        if (current.UnknownFishIds.Count > 0)
+        if (rows.Unknown.Length > 0)
         {
             ImGui.Separator();
             ImGui.TextUnformatted(T("Unknown"));
-            foreach (var id in current.UnknownFishIds.OrderBy(ItemName))
-                ImGui.BulletText(ItemName(id));
+            foreach (var name in rows.Unknown)
+                ImGui.BulletText(name);
         }
     }
 
@@ -291,7 +308,7 @@ public sealed class Plugin : IDalamudPlugin
         return value;
     }
 
-    private static string Display(SavedList list) => string.IsNullOrEmpty(list.Folder) ? list.Name : list.Folder + "/" + list.Name;
+    private static string Display(SavedList list) => string.IsNullOrEmpty(list.Folder) ? list.Name : list.Key;
 
     private string ItemName(uint id)
     {
@@ -312,16 +329,14 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    private Dictionary<uint, int> CountPlayerItems()
+    private void CountPlayerItems()
     {
-        var counts = new Dictionary<uint, int>();
-        if (current.BaitIds.Count == 0) return counts;
-        foreach (var type in new[] { GameInventoryType.Inventory1, GameInventoryType.Inventory2,
-                     GameInventoryType.Inventory3, GameInventoryType.Inventory4 })
+        counts.Clear();
+        var bait = selection.Result.BaitIds;
+        foreach (var type in PlayerBags)
             foreach (var item in gameInventory.GetInventoryItems(type))
-                if (current.BaitIds.Contains(item.ItemId))
+                if (bait.Contains(item.ItemId))
                     counts[item.ItemId] = counts.GetValueOrDefault(item.ItemId) + item.Quantity;
-        return counts;
     }
 
     public void Dispose()
@@ -330,6 +345,8 @@ public sealed class Plugin : IDalamudPlugin
         disposed = true;
         stopping = true;
         framework.Update -= Update;
+        addonLifecycle.UnregisterListener(AddonEvent.PostSetup, InventoryWindows, OnInventoryShown);
+        addonLifecycle.UnregisterListener(AddonEvent.PostShow, InventoryWindows, OnInventoryShown);
         pi.UiBuilder.Draw -= Draw;
         pi.UiBuilder.OpenMainUi -= Open;
         pi.UiBuilder.OpenConfigUi -= Open;
