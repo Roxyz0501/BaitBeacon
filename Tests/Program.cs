@@ -1,5 +1,6 @@
 using BaitBeacon;
 using Roxyz0501.Dalamud.CommonUi;
+using System.Text.Json;
 
 PersistenceChecks.Run();
 
@@ -91,10 +92,51 @@ try
           && pluginSource.IndexOf("ImGui.BeginTabItem(", listsTab + 1, StringComparison.Ordinal) < 0,
         "one shared trailing tab group after Lists");
     var settingsTab = tabsSource.IndexOf("BeginTabItem($\"{settingsLabel}###{settingsStableId}\")", StringComparison.Ordinal);
+    var commandsTab = tabsSource.IndexOf("###PluginCommandReference", StringComparison.Ordinal);
+    var infoTab = tabsSource.IndexOf("###DependencyInfo", StringComparison.Ordinal);
     var languageTab = tabsSource.IndexOf("BeginTabItem($\"{languageSettingsLabel}###LanguageSettings\")", StringComparison.Ordinal);
     var supportTab = tabsSource.IndexOf("BeginTabItem($\"{supportLabel}###Support\")", StringComparison.Ordinal);
-    Check(settingsTab >= 0 && languageTab > settingsTab && supportTab > languageTab,
-        "shared settings language support tab order");
+    Check(settingsTab >= 0 && commandsTab > settingsTab && infoTab > commandsTab
+          && languageTab > infoTab && supportTab > languageTab,
+        "shared settings, commands, information, language and support tab order");
+    Check(pluginSource.Contains("commands.AddHandler(CommandReference.Command, commandInfo)")
+          && pluginSource.Contains("commands.RemoveHandler(CommandReference.Command)")
+          && pluginSource.Contains("commandsLabel: StandardPluginCommands.Title(config.Language")
+          && pluginSource.Contains("drawCommands: () => commandsTab.Draw(config.Language")
+          && pluginSource.Contains("info.Draw(pi, config.Language"),
+        "registered command and both shared tab callbacks use the plugin definitions");
+    var command = CommandReference.CreateRow();
+    var reference = new StandardPluginCommands(command);
+    Check(command.Cells.SequenceEqual(["/baitbeacon"]) && command.ClipboardText == "/baitbeacon",
+        "root command only, exact copy text without arguments or trailing space");
+    string[] titles = ["コマンド", "Commands", "Befehle", "Commandes", "명령어", "命令", "指令"];
+    foreach (var (language, title) in Loc.Languages.Zip(titles))
+    {
+        var code = language.Code;
+        var help = command.Description.Get(code);
+        var glyphText = reference.GetFontText(code);
+        Check(StandardPluginCommands.Title(code) == title && help == Loc.Get(code, "CommandHelp")
+              && help.Contains("Bait Beacon") && glyphText.Contains(title) && glyphText.Contains(help)
+              && glyphText.Contains(command.ClipboardText), $"command title, help and glyphs in {code}");
+    }
+    Check(Loc.Languages.Select(x => command.Description.Get(x.Code)).Distinct().Count() == 7,
+        "seven distinct descriptions after switching languages");
+    using var manifest = JsonDocument.Parse(ResourceText("BaitBeacon.Manifest.json"));
+    using var release = JsonDocument.Parse(ResourceText("BaitBeacon.Release.json"));
+    var punchline = manifest.RootElement.GetProperty("Punchline").GetString()!;
+    var description = manifest.RootElement.GetProperty("Description").GetString()!;
+    Check(punchline.Contains(" / ") && !punchline.Contains('\n')
+          && description.Split('\n') is [var ja, var howJa, var cmdJa, "", var en, var howEn, var cmdEn]
+          && ja.StartsWith("できること　") && howJa.StartsWith("主な操作　")
+          && cmdJa.StartsWith("主なコマンド　" + command.ClipboardText + " ")
+          && en.StartsWith("Features — ") && howEn.StartsWith("How to use — ")
+          && cmdEn.StartsWith("Commands — " + command.ClipboardText + " ")
+          && new[] { "Lists", "Select", "HighlightEnabled" }.All(key =>
+              howJa.Contains(Loc.Get("ja", key)) && howEn.Contains(Loc.Get("en", key))),
+        "bilingual listing uses the current command and UI labels");
+    Check(release.RootElement.GetProperty("Punchline").GetString() == punchline
+          && release.RootElement.GetProperty("Description").GetString() == description,
+        "release metadata matches manifest text");
     Check(Loc.Get("ja", "LanguageSettings") == "言語設定"
           && Loc.Get("ja", "Support") == "支援"
           && Loc.Get("en", "LanguageHelp").Length > 0

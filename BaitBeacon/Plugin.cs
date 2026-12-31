@@ -14,7 +14,7 @@ namespace BaitBeacon;
 
 public sealed class Plugin : IDalamudPlugin
 {
-    private const string Command = "/baitbeacon";
+    private readonly StandardPluginCommands commandsTab = new(CommandReference.CreateRow());
     private readonly IDalamudPluginInterface pi;
     private readonly ICommandManager commands;
     private readonly CommandInfo commandInfo;
@@ -95,14 +95,15 @@ public sealed class Plugin : IDalamudPlugin
         rows = new BaitRows(ItemName);
         drawOverlay = () => overlay.Draw(selection.Result.BaitIds, config);
         fonts = new LocalizedFonts(pi.UiBuilder.FontAtlas,
-            FontItemNames().Concat(lists.Lists.SelectMany(x => new[] { x.Name, x.Folder })));
+            FontItemNames().Concat(lists.Lists.SelectMany(x => new[] { x.Name, x.Folder }))
+                .Concat(Loc.Languages.Select(x => commandsTab.GetFontText(x.Code))));
         Recalculate();
 
         commandInfo = new CommandInfo((_, _) => open = true)
         {
             HelpMessage = T("CommandHelp"),
         };
-        commands.AddHandler(Command, commandInfo);
+        commands.AddHandler(CommandReference.Command, commandInfo);
         addonLifecycle.RegisterListener(AddonEvent.PostSetup, InventoryWindows, OnInventoryShown);
         addonLifecycle.RegisterListener(AddonEvent.PostShow, InventoryWindows, OnInventoryShown);
         framework.Update += Update;
@@ -173,7 +174,9 @@ public sealed class Plugin : IDalamudPlugin
                     T("Settings"), "Settings", DrawSettings,
                     T("LanguageSettings"), DrawLanguageSettings,
                     T("Support"), DrawSupport,
-                    StandardPluginInfo.Title(config.Language ?? "en"), () => info.Draw(pi, config.Language ?? "en"));
+                    StandardPluginInfo.Title(config.Language ?? "en"), () => info.Draw(pi, config.Language ?? "en"),
+                    commandsLabel: StandardPluginCommands.Title(config.Language ?? "en"),
+                    drawCommands: () => commandsTab.Draw(config.Language ?? "en"));
                 ImGui.EndTabBar();
             }
         }
@@ -351,7 +354,7 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.OpenMainUi -= Open;
         pi.UiBuilder.OpenConfigUi -= Open;
         client.Logout -= OnLogout;
-        commands.RemoveHandler(Command);
+        commands.RemoveHandler(CommandReference.Command);
         shutdownRegistration.Dispose();
         unloadRegistration.Dispose();
         try { settings.Dispose(); }

@@ -16,7 +16,12 @@
     <Compile Include="../BaitBeacon/Loc.cs" Link="Loc.cs" />
     <Compile Include="../BaitBeacon/Configuration.cs" Link="Configuration.cs" />
     <Compile Include="../BaitBeacon/StandardPluginTabs.cs" Link="StandardPluginTabs.cs" />
+    <Compile Include="../BaitBeacon/StandardPluginInfo.cs" Link="StandardPluginInfo.cs" />
+    <Compile Include="../BaitBeacon/StandardPluginCommands.cs" Link="StandardPluginCommands.cs" />
+    <Compile Include="../BaitBeacon/CommandReference.cs" Link="CommandReference.cs" />
     <EmbeddedResource Include="../BaitBeacon/Plugin.cs" LogicalName="BaitBeacon.Plugin.cs" />
+    <EmbeddedResource Include="../BaitBeacon/BaitBeacon.json" LogicalName="BaitBeacon.Manifest.json" />
+    <EmbeddedResource Include="../release-metadata.json" LogicalName="BaitBeacon.Release.json" />
     <EmbeddedResource Include="../BaitBeacon/StandardPluginTabs.cs" LogicalName="BaitBeacon.StandardPluginTabs.cs" />
     <EmbeddedResource Include="../BaitBeacon/Data/fish-bait.json" LogicalName="BaitBeacon.Data.fish-bait.json" />
     <Reference Include="Dalamud" HintPath="$(appdata)\XIVLauncher\addon\Hooks\dev\Dalamud.dll" />

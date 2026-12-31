@@ -4,7 +4,7 @@ An independent Dalamud plugin by Roxyz0501. Select a saved GatherBuddy Reborn Au
 
 ## Status
 
-Public preview `1.0.0.5`. The Lists tab is followed by the shared Settings, Information, Language settings, and Support tabs. In-game overlay placement and font coverage still require verification.
+Public preview `1.0.0.6`. The tabs are Lists, Settings, Commands, Information, Language settings, and Support. In-game overlay placement and font coverage still require verification.
 
 The plugin checks for list changes every three seconds. It reuses bait results when the selected items stay the same. Open inventory windows still update each frame. See [performance measurements](VALIDATION.md) and [settings and recovery tests](AUDIT_FIX_2026-10-22.md).
 
@@ -16,7 +16,11 @@ Highlighting and saved-list reads pause after three consecutive failures, with t
 
 ## Use
 
-Open `/baitbeacon`, select a saved list, and open your inventory. The plugin reads GatherBuddy Reborn's `auto_gather_lists.json` without changing it. Use the **Enable highlighting** checkbox on the list or Settings tab to turn all markers on or off. Settings also has separate switches for inventory, saddlebags and retainers. It checks whether GatherBuddy Reborn is installed and loaded in Config. A saved list can be viewed even while GatherBuddy Reborn is not running.
+Enter `/baitbeacon` to open Bait Beacon. On **Lists**, select a saved list, check **Enable highlighting**, then open your inventory. You can toggle all markers on **Lists** or **Settings**. Settings also has separate switches for inventory, saddlebags and retainers.
+
+The **Commands** tab describes `/baitbeacon` in the selected language. Click the copy icon on the right to copy the command without running it.
+
+**Information** shows whether GatherBuddy Reborn is installed and loaded. Bait Beacon reads its `auto_gather_lists.json` without changing it. Saved lists remain available even when GatherBuddy Reborn is disabled.
 
 Original GatherBuddy has gathering lists but no compatible Auto-Gather list file, so it is shown as informational and is not used as a source.
 

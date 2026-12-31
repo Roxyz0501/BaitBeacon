@@ -1,3 +1,13 @@
+# Bait Beacon 1.0.0.6 command and listing checks
+
+The Release build for Dalamud API 15 completed with no warnings or errors. All 106 offline checks passed, including saved lists, mooch routes, settings recovery, command text, translations and the bilingual manifest. The three shared C# files match the canonical templates byte for byte.
+
+A local headless test ran Plugin.Draw with Dalamud's ImGui and four Noto Sans CJK faces for 233 frames. It checked the order and stable IDs of all six tabs, selected each of the seven languages through the language selector and compared the rendered description with the command help. All required command glyphs were present. The single registered command has no argument branches. Its table showed one row with three columns. Seven simulated clicks on the copy symbol each sent exactly `/baitbeacon` to an isolated clipboard callback. No command was dispatched.
+
+The test used stand-ins for game services and dependency status. It did not use the system clipboard or a live game client. In-game layout and OS clipboard integration remain unverified.
+
+The packaged manifest matched the source and release metadata for both listing strings. The ZIP contained the DLL, dependency manifest, plugin manifest, LICENSE and NOTICE. The embedded bait data matched the source file.
+
 # Bait Beacon 1.0.0.5 performance checks
 
 Compared with 1.0.0.4 at 7dbb0b5. Windows x64, .NET 10 Release, synthetic inputs, no live client. These figures measure isolated work, not total game latency or FPS.
